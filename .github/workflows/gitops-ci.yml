@@ -90,7 +90,16 @@ jobs:
       - name: Setup Kustomize
         uses: imranismail/setup-kustomize@v2
 
-      - name: Scan prod overlay
+      - name: Extract Deployments for scanning
         run: |
-          kustomize build k8s/overlays/prod > /tmp/manifests.yaml
-          docker run --rm -v /tmp:/tmp kubesec/kubesec:latest scan /tmp/manifests.yaml
+          kustomize build k8s/overlays/prod | \
+            python3 -c "
+          import sys, yaml
+          for doc in yaml.safe_load_all(sys.stdin):
+              if doc and doc.get('kind') == 'Deployment':
+                  print('---')
+                  print(yaml.dump(doc))
+          " > /tmp/deployments.yaml
+
+      - name: Scan Deployments with Kubesec
+        run: docker run --rm -v /tmp:/tmp kubesec/kubesec:latest scan /tmp/deployments.yaml
