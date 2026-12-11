@@ -1,0 +1,96 @@
+name: GitOps CI — Validate & Update Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - "argocd/**"
+      - "helm/**"
+  pull_request:
+    branches: [main]
+
+jobs:
+
+  # ──────────────────────────────────────────
+  # 1. Validate Kustomize manifests
+  # ──────────────────────────────────────────
+  validate-kustomize:
+    name: Validate Kustomize
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        overlay: [dev, staging, prod]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Build overlay
+        run: kustomize build k8s/overlays/${{ matrix.overlay }}
+
+  # ──────────────────────────────────────────
+  # 2. Validate Helm chart
+  # ──────────────────────────────────────────
+  validate-helm:
+    name: Validate Helm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
+      - name: Lint chart
+        run: helm lint helm/taskflow
+
+      - name: Template chart
+        run: helm template taskflow helm/taskflow
+
+  # ──────────────────────────────────────────
+  # 3. Kubeconform — validate against K8s schemas
+  # ──────────────────────────────────────────
+  kubeconform:
+    name: Schema Validation
+    runs-on: ubuntu-latest
+    needs: validate-kustomize
+    strategy:
+      matrix:
+        overlay: [dev, staging, prod]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Install kubeconform
+        run: |
+          curl -sL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+
+      - name: Validate
+        run: |
+          kustomize build k8s/overlays/${{ matrix.overlay }} | kubeconform \
+            -strict \
+            -summary \
+            -skip CustomResourceDefinition,Rollout,AnalysisTemplate \
+            -kubernetes-version 1.31.0
+
+  # ──────────────────────────────────────────
+  # 4. Security scan with Kubesec
+  # ──────────────────────────────────────────
+  kubesec:
+    name: Kubesec Security Scan
+    runs-on: ubuntu-latest
+    needs: validate-kustomize
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Scan prod overlay
+        run: |
+          kustomize build k8s/overlays/prod > /tmp/manifests.yaml
+          docker run --rm -v /tmp:/tmp kubesec/kubesec:latest scan /tmp/manifests.yaml

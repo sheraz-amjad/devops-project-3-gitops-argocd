@@ -1,0 +1,42 @@
+name: Update Image Tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "New image tag to deploy"
+        required: true
+      environment:
+        description: "Environment to update"
+        required: true
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+
+permissions:
+  contents: write
+
+jobs:
+  update-tag:
+    name: Update ${{ github.event.inputs.environment }} to ${{ github.event.inputs.image_tag }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Update image tag
+        run: |
+          cd k8s/overlays/${{ github.event.inputs.environment }}
+          kustomize edit set image ghcr.io/sheraz-amjad/taskflow-backend=ghcr.io/sheraz-amjad/taskflow-backend:${{ github.event.inputs.image_tag }}
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "deploy(${{ github.event.inputs.environment }}): update image to ${{ github.event.inputs.image_tag }}"
+          git push

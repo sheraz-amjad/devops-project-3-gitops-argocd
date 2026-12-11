@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: taskflow-prod
+  namespace: argocd
+  labels:
+    environment: prod
+    app.kubernetes.io/part-of: taskflow
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: taskflow
+  source:
+    repoURL: https://github.com/sheraz-amjad/devops-project-3-gitops-argocd.git
+    targetRevision: main
+    path: k8s/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: taskflow-prod
+  syncPolicy:
+    automated:
+      prune: false       # Manual prune in prod for safety
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

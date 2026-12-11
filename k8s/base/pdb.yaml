@@ -1,0 +1,9 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: taskflow-backend
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: taskflow-backend

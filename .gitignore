@@ -1,0 +1,19 @@
+# Helm
+helm/taskflow/charts/*.tgz
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+*.secret.yaml
+*-sealed.yaml
+.env

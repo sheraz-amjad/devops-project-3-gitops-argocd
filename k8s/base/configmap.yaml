@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: taskflow-config
+data:
+  FLASK_ENV: "production"
+  APP_PORT: "5000"

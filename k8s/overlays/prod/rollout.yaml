@@ -1,0 +1,76 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: taskflow-backend-rollout
+  labels:
+    app: taskflow-backend
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: taskflow-backend
+  template:
+    metadata:
+      labels:
+        app: taskflow-backend
+    spec:
+      serviceAccountName: taskflow
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: backend
+          image: ghcr.io/sheraz-amjad/taskflow-backend:latest
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: taskflow-config
+            - secretRef:
+                name: taskflow-secrets
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+  strategy:
+    canary:
+      canaryService: taskflow-backend-canary
+      stableService: taskflow-backend
+      trafficRouting:
+        nginx:
+          stableIngress: taskflow
+      steps:
+        # Step 1: Send 10% traffic to canary
+        - setWeight: 10
+        - pause: { duration: 2m }
+        # Step 2: Verify health
+        - analysis:
+            templates:
+              - templateName: success-rate
+            args:
+              - name: service-name
+                value: taskflow-backend-canary
+        # Step 3: Increase to 30%
+        - setWeight: 30
+        - pause: { duration: 2m }
+        # Step 4: Increase to 60%
+        - setWeight: 60
+        - pause: { duration: 2m }
+        # Step 5: Full rollout
+        - setWeight: 100

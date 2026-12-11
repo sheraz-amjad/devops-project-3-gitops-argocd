@@ -1,0 +1,9 @@
+apiVersion: v2
+name: taskflow
+description: TaskFlow application Helm chart for GitOps deployment
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+maintainers:
+  - name: Syed Sheraz
+    url: https://github.com/sheraz-amjad
